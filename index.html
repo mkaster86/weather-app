@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Weather" />
+  <meta name="theme-color" content="#f0f4ff" />
+  <title>Weather</title>
+
+  <script>
+    (function() {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+        <rect width="512" height="512" rx="100" fill="#0f1a3a"/>
+        <path d="M256 110 L390 230 L390 400 L122 400 L122 230 Z" fill="none" stroke="#e8eeff" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+        <polyline points="100,245 256,100 412,245" fill="none" stroke="#e8eeff" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="256" cy="268" r="52" fill="#FFD166" />
+        <g stroke="#FFD166" stroke-width="14" stroke-linecap="round">
+          <line x1="256" y1="190" x2="256" y2="172"/>
+          <line x1="256" y1="346" x2="256" y2="364"/>
+          <line x1="178" y1="268" x2="160" y2="268"/>
+          <line x1="334" y1="268" x2="352" y2="268"/>
+          <line x1="201" y1="213" x2="188" y2="200"/>
+          <line x1="311" y1="323" x2="324" y2="336"/>
+          <line x1="311" y1="213" x2="324" y2="200"/>
+          <line x1="201" y1="323" x2="188" y2="336"/>
+        </g>
+      </svg>`;
+      const encoded = 'data:image/svg+xml;base64,' + btoa(svg);
+      const link = document.createElement('link');
+      link.rel = 'apple-touch-icon';
+      link.href = encoded;
+      document.head.appendChild(link);
+      const link2 = document.createElement('link');
+      link2.rel = 'icon';
+      link2.type = 'image/svg+xml';
+      link2.href = encoded;
+      document.head.appendChild(link2);
+      const manifest = {
+        name: "Weather", short_name: "Weather", display: "standalone",
+        background_color: "#0f1a3a", theme_color: "#f0f4ff", start_url: "/",
+        icons: [{ src: encoded, sizes: "512x512", type: "image/svg+xml" }]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], {type: 'application/json'});
+      const mlink = document.createElement('link');
+      mlink.rel = 'manifest';
+      mlink.href = URL.createObjectURL(blob);
+      document.head.appendChild(mlink);
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=DM+Serif+Display&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #f0f4ff;
+      --surface: #ffffff;
+      --surface2: #f7f9ff;
+      --border: #e2e8f8;
+      --text: #1a1f36;
+      --text-secondary: #6b7494;
+      --accent: #3b6bff;
+      --red-line: #DA291C;
+      --shadow: 0 2px 20px rgba(59,107,255,0.08);
+      --shadow-lg: 0 8px 40px rgba(59,107,255,0.12);
+      --radius: 20px;
+      --radius-sm: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    #root { width: 100%; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+    }
+    .app {
+      width: 100%;
+      max-width: 420px;
+      margin: 0 auto;
+      padding: 20px 16px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+    .app.visible { opacity: 1; transform: translateY(0); }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 2px;
+    }
+    .location-name {
+      font-family: 'DM Serif Display', serif;
+      font-size: 22px;
+      color: var(--text);
+      line-height: 1.2;
+    }
+    .update-time {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-weight: 300;
+      text-align: right;
+    }
+    .current-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 28px 24px 24px;
+      box-shadow: var(--shadow-lg);
+      border: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+    }
+    .current-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 20px;
+    }
+    .current-label {
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+    .current-condition {
+      font-size: 16px;
+      font-weight: 400;
+      color: var(--text-secondary);
+      min-height: 44px;
+    }
+    .current-emoji {
+      font-size: 52px;
+      line-height: 1;
+    }
+    .current-temp {
+      font-family: 'DM Serif Display', serif;
+      font-size: 80px;
+      line-height: 1;
+      color: var(--text);
+      letter-spacing: -2px;
+    }
+    .current-temp sup {
+      font-size: 28px;
+      vertical-align: super;
+      letter-spacing: 0;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 300;
+    }
+    .current-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+    .meta-item { display: flex; flex-direction: column; gap: 3px; }
+    .meta-label {
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+    .meta-value { font-size: 14px; font-weight: 500; color: var(--text); }
+
+    .current-card { cursor: pointer; }
+    .current-dots {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 16px;
+    }
+    .current-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--border);
+      transition: background 0.2s ease;
+    }
+    .current-dot.active {
+      background: var(--accent);
+    }
+
+    /* MBTA card */
+    .mbta-card {
+      background: var(--surface);
+      border-radius: var(--radius-sm);
+      padding: 16px 18px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    .mbta-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .mbta-header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .red-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--red-line);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .red-dot-inner {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: white;
+    }
+    .mbta-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+    }
+    .mbta-header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .train-icon {
+      font-size: 18px;
+      color: var(--red-line);
+      line-height: 1;
+    }
+    /* Toggle */
+    .mbta-toggle {
+      display: flex;
+      align-items: center;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 2px;
+      gap: 2px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .toggle-btn {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 16px;
+      color: var(--text-secondary);
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .toggle-btn.active {
+      background: var(--red-line);
+      color: white;
+    }
+    /* Train tiles */
+    .mbta-tiles {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+    .train-tile {
+      background: var(--surface2);
+      border-radius: 10px;
+      padding: 10px 0;
+      text-align: center;
+      border: 1px solid transparent;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .train-tile.delayed {
+      background: #fff3f3;
+      border-color: #f09595;
+    }
+    .train-tile-mins {
+      font-size: 24px;
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1;
+    }
+    .train-tile.delayed .train-tile-mins { color: #A32D2D; }
+    .train-tile-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+    .train-tile.delayed .train-tile-label {
+      color: #A32D2D;
+      font-weight: 500;
+    }
+    .mbta-loading {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-secondary);
+      padding: 8px 0;
+    }
+    .mbta-error {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-secondary);
+      padding: 4px 0;
+    }
+
+    /* Forecast */
+    .forecast-grid { display: flex; flex-direction: column; gap: 10px; }
+    .forecast-card {
+      background: var(--surface);
+      border-radius: var(--radius-sm);
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      gap: 14px;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    .forecast-card.visible { opacity: 1; transform: translateY(0); }
+    .forecast-card:nth-child(1) { transition-delay: 0.1s; }
+    .forecast-card:nth-child(2) { transition-delay: 0.2s; }
+    .forecast-card:nth-child(3) { transition-delay: 0.3s; }
+    .forecast-emoji { font-size: 28px; min-width: 36px; text-align: center; }
+    .forecast-info { flex: 1; min-width: 0; }
+    .forecast-date { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 2px; }
+    .forecast-condition { font-size: 12px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .forecast-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 90px; }
+    .forecast-temp { font-family: 'DM Serif Display', serif; font-size: 22px; color: var(--text); line-height: 1; }
+    .forecast-details { font-size: 11px; color: var(--text-secondary); text-align: right; line-height: 1.5; }
+
+    /* Status */
+    .status {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 12px; padding: 60px 20px;
+      text-align: center; min-height: 60vh;
+    }
+    .status-title { font-family: 'DM Serif Display', serif; font-size: 22px; color: var(--text); }
+    .status-sub { font-size: 14px; color: var(--text-secondary); max-width: 260px; line-height: 1.5; }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Pull-to-refresh indicator */
+    #ptr-indicator {
+      position: fixed;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%) translateY(-60px);
+      width: 36px;
+      height: 36px;
+      background: var(--surface);
+      border-radius: 50%;
+      box-shadow: 0 2px 12px rgba(59,107,255,0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      pointer-events: none;
+      opacity: 0;
+    }
+    .ptr-spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+  </style>
+</head>
+<body>
+<div id="root">
+  <div class="status">
+    <div class="spinner"></div>
+    <div class="status-title">Getting your weather…</div>
+    <div class="status-sub">Requesting location access</div>
+  </div>
+</div>
+
+<script>
+  const root = document.getElementById('root');
+
+  // Pull-to-refresh indicator
+  const ptrIndicator = document.createElement('div');
+  ptrIndicator.id = 'ptr-indicator';
+  ptrIndicator.innerHTML = '<div class="ptr-spinner"></div>';
+  document.body.appendChild(ptrIndicator);
+
+  let ptrStartY = 0, ptrStartX = 0, ptrTracking = false, ptrRefreshing = false;
+
+  function setPtrPosition(dy) {
+    const clamped = Math.min(dy, 100);
+    ptrIndicator.style.transform = `translateX(-50%) translateY(${Math.min(clamped - 60, 8)}px)`;
+    ptrIndicator.style.opacity = Math.min(clamped / 60, 1);
+  }
+
+  function hidePtrIndicator() {
+    ptrRefreshing = false;
+    ptrIndicator.style.transition = 'transform 0.3s ease, opacity 0.3s ease';
+    ptrIndicator.style.transform = 'translateX(-50%) translateY(-60px)';
+    ptrIndicator.style.opacity = '0';
+  }
+
+  document.addEventListener('touchstart', (e) => {
+    if (window.scrollY === 0 && !ptrRefreshing) {
+      ptrStartY = e.touches[0].clientY;
+      ptrStartX = e.touches[0].clientX;
+      ptrTracking = true;
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (e) => {
+    if (!ptrTracking) return;
+    const dy = e.touches[0].clientY - ptrStartY;
+    const dx = Math.abs(e.touches[0].clientX - ptrStartX);
+    if (dy <= 0 || dx > dy) { ptrTracking = false; return; }
+    e.preventDefault();
+    ptrIndicator.style.transition = 'none';
+    setPtrPosition(dy);
+  }, { passive: false });
+
+  document.addEventListener('touchend', (e) => {
+    if (!ptrTracking) return;
+    ptrTracking = false;
+    const dy = e.changedTouches[0].clientY - ptrStartY;
+    if (dy >= 60) {
+      ptrRefreshing = true;
+      ptrIndicator.style.transition = 'transform 0.2s ease';
+      ptrIndicator.style.transform = 'translateX(-50%) translateY(16px)';
+      ptrIndicator.style.opacity = '1';
+      refreshData();
+    } else {
+      hidePtrIndicator();
+    }
+  }, { passive: true });
+
+  // MBTA stop IDs
+  const STOPS = {
+    davis:   { id: 'place-davis',   label: 'Davis inbound',    direction: 1 }, // direction 1 = inbound (toward Alewife end / southbound toward Ashmont/Braintree)
+    harvard: { id: 'place-harsq',   label: 'Harvard outbound', direction: 0 }  // direction 0 = outbound (toward Alewife)
+  };
+
+  // Before noon = Davis inbound, after noon = Harvard outbound
+  let mbtaMode = new Date().getHours() < 12 ? 'davis' : 'harvard';
+
+  const CONDITION_PRIORITY = [
+    ['thunderstorm', '⛈️'], ['tstm', '⛈️'],
+    ['freezing rain', '🌨️'], ['wintry mix', '🌨️'], ['sleet', '🌨️'],
+    ['blizzard', '❄️'], ['heavy snow', '❄️'], ['snow', '❄️'], ['flurries', '🌨️'],
+    ['ice', '🌨️'],
+    ['drizzle', '🌦️'], ['light rain', '🌦️'],
+    ['rain shower', '🌦️'], ['shower', '🌦️'], ['rain', '🌧️'],
+    ['fog', '🌫️'], ['haze', '🌫️'], ['smoke', '🌫️'],
+    ['windy', '💨'], ['breezy', '💨'],
+    ['mostly sunny', '🌤️'], ['partly sunny', '⛅'], ['partly cloudy', '⛅'],
+    ['mostly cloudy', '🌥️'], ['mostly clear', '🌤️'],
+    ['cloudy', '☁️'], ['overcast', '☁️'],
+    ['sunny', '☀️'], ['clear', '🌙'],
+    ['hot', '🌡️'], ['cold', '🥶'],
+  ];
+
+  function getEmoji(shortForecast) {
+    if (!shortForecast) return '🌡️';
+    const lower = shortForecast.toLowerCase();
+    for (const [key, emoji] of CONDITION_PRIORITY) {
+      if (lower.includes(key)) return emoji;
+    }
+    if (lower.includes('sun')) return '☀️';
+    if (lower.includes('cloud')) return '⛅';
+    if (lower.includes('snow')) return '❄️';
+    if (lower.includes('rain') || lower.includes('shower')) return '🌧️';
+    if (lower.includes('storm')) return '⛈️';
+    return '🌡️';
+  }
+
+  function calcFeelsLike(tempF, windSpeedStr, humidity) {
+    const windMatch = windSpeedStr ? windSpeedStr.match(/(\d+)/) : null;
+    const wind = windMatch ? parseInt(windMatch[1]) : 0;
+    if (tempF <= 50 && wind >= 3) {
+      const wc = 35.74 + 0.6215 * tempF - 35.75 * Math.pow(wind, 0.16) + 0.4275 * tempF * Math.pow(wind, 0.16);
+      return Math.round(wc) + '°';
+    } else if (tempF >= 80 && humidity != null) {
+      const T = tempF, R = humidity;
+      const hi = -42.379 + 2.04901523*T + 10.14333127*R - 0.22475541*T*R
+        - 0.00683783*T*T - 0.05481717*R*R + 0.00122874*T*T*R
+        + 0.00085282*T*R*R - 0.00000199*T*T*R*R;
+      return Math.round(hi) + '°';
+    }
+    return tempF + '°';
+  }
+
+  // Swipeable current weather state
+  let currentCards = [];
+  let currentCardIndex = 0;
+
+  function buildCurrentCardContent(period, label) {
+    const emoji = getEmoji(period.shortForecast);
+    return `
+      <div class="current-top">
+        <div>
+          <div class="current-label">${label}</div>
+          <div class="current-temp">${period.temperature}<sup>°F</sup></div>
+          <div class="current-condition">${period.shortForecast}</div>
+        </div>
+        <div class="current-emoji">${emoji}</div>
+      </div>
+      <div class="current-meta">
+        <div class="meta-item">
+          <span class="meta-label">Feels Like</span>
+          <span class="meta-value">${calcFeelsLike(period.temperature, period.windSpeed, period.relativeHumidity?.value)}</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Humidity</span>
+          <span class="meta-value">${period.relativeHumidity?.value != null ? period.relativeHumidity.value + '%' : '—'}</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Wind</span>
+          <span class="meta-value">${period.windSpeed} ${period.windDirection}</span>
+        </div>
+      </div>
+      <div class="current-dots">
+        ${currentCards.map((_, i) => `<div class="current-dot${i === currentCardIndex ? ' active' : ''}"></div>`).join('')}
+      </div>
+    `;
+  }
+
+  function renderCurrentCard() {
+    const inner = document.getElementById('current-card-inner');
+    if (!inner) return;
+    const { period, label } = currentCards[currentCardIndex];
+    inner.innerHTML = buildCurrentCardContent(period, label);
+  }
+
+  function setupCurrentCardTap() {
+    const card = document.getElementById('current-card');
+    if (!card) return;
+
+    card.addEventListener('click', (e) => {
+      const rect = card.getBoundingClientRect();
+      if (e.clientX >= rect.left + rect.width / 2) {
+        currentCardIndex = (currentCardIndex + 1) % currentCards.length;
+      } else {
+        currentCardIndex = (currentCardIndex - 1 + currentCards.length) % currentCards.length;
+      }
+      renderCurrentCard();
+    });
+  }
+
+  function formatHourLabel(isoDateStr) {
+    const d = new Date(isoDateStr);
+    return d.toLocaleTimeString('en-US', { hour: 'numeric' });
+  }
+
+  function formatDate(isoDateStr) {
+    const d = new Date(isoDateStr);
+    return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+  }
+
+  function formatUpdateTime() {
+    return new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  }
+
+  async function reverseGeocode(lat, lon) {
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`);
+      const d = await r.json();
+      const city = d.address?.city || d.address?.town || d.address?.village || d.address?.county || '';
+      const state = d.address?.state_abbr || d.address?.state || '';
+      return { city, state };
+    } catch { return { city: '', state: '' }; }
+  }
+
+  async function fetchWeather(lat, lon) {
+    const pointRes = await fetch(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`);
+    if (!pointRes.ok) throw new Error('Location not supported by NWS');
+    const pointData = await pointRes.json();
+    const { forecastHourly, forecast: forecastUrl, relativeLocation } = pointData.properties;
+    const [hourlyRes, dailyRes] = await Promise.all([fetch(forecastHourly), fetch(forecastUrl)]);
+    const [hourly, daily] = await Promise.all([hourlyRes.json(), dailyRes.json()]);
+    return { hourly, daily, relativeLocation };
+  }
+
+  async function fetchMBTA(mode) {
+    const stop = STOPS[mode];
+    const url = `https://api-v3.mbta.com/predictions?filter[stop]=${stop.id}&filter[route]=Red&filter[direction_id]=${stop.direction}&sort=departure_time&page[limit]=5`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('MBTA fetch failed');
+    const data = await res.json();
+    const now = Date.now();
+    const mins = data.data
+      .map(p => {
+        const t = p.attributes.departure_time || p.attributes.arrival_time;
+        if (!t) return null;
+        const diff = Math.round((new Date(t) - now) / 60000);
+        return diff;
+      })
+      .filter(m => m !== null && m >= 0)
+      .slice(0, 3);
+    return mins;
+  }
+
+  function playAlarm() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const duration = 3;
+      const startTime = ctx.currentTime;
+      // Two-tone alarm: alternating 880hz and 1100hz
+      [0, 0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4, 2.7].forEach((t, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = i % 2 === 0 ? 880 : 1100;
+        osc.type = 'sine';
+        gain.gain.setValueAtTime(0.3, startTime + t);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + t + 0.25);
+        osc.start(startTime + t);
+        osc.stop(startTime + t + 0.28);
+      });
+      setTimeout(() => ctx.close(), (duration + 0.5) * 1000);
+    } catch(e) {
+      console.warn('Audio not available', e);
+    }
+  }
+
+  function renderMbtaTiles(mins, mode) {
+    const el = document.getElementById('mbta-tiles');
+    const titleEl = document.getElementById('mbta-title');
+    if (!el) return;
+
+    if (titleEl) titleEl.textContent = STOPS[mode].label;
+
+    if (!mins || mins.length === 0) {
+      el.innerHTML = '<div class="mbta-error">No predictions available</div>';
+      return;
+    }
+
+    // Trigger alarm if first train is 10+ minutes
+    if (mins[0] >= 10) playAlarm();
+
+    const tiles = [0, 1, 2].map(i => {
+      const m = mins[i];
+      if (m === undefined) {
+        return `<div class="train-tile"><div class="train-tile-mins">—</div><div class="train-tile-label">min</div></div>`;
+      }
+      const delayed = i === 0 && m >= 10;
+      return `
+        <div class="train-tile${delayed ? ' delayed' : ''}">
+          <div class="train-tile-mins">${m}</div>
+          <div class="train-tile-label">${delayed ? 'min ⚠️' : 'min'}</div>
+        </div>`;
+    });
+    el.innerHTML = tiles.join('');
+  }
+
+  async function loadMBTA(mode) {
+    const el = document.getElementById('mbta-tiles');
+    if (!el) return;
+    el.innerHTML = '<div class="mbta-loading">Loading…</div>';
+    try {
+      const mins = await fetchMBTA(mode);
+      renderMbtaTiles(mins, mode);
+    } catch(e) {
+      el.innerHTML = '<div class="mbta-error">Could not load T data</div>';
+    }
+  }
+
+  function renderApp(hourly, daily, locationName) {
+    const periods = hourly.properties.periods;
+    const now = periods[0];
+    const nowEmoji = getEmoji(now.shortForecast);
+
+    // Build the three swipeable cards: Now, +3h, +5h
+    const findOffsetPeriod = (hoursAhead) => {
+      const targetTime = new Date(now.startTime).getTime() + hoursAhead * 3600000;
+      // Find the period whose startTime is closest to targetTime without exceeding it too much
+      let best = periods[0];
+      let bestDiff = Infinity;
+      for (const p of periods) {
+        const diff = Math.abs(new Date(p.startTime).getTime() - targetTime);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          best = p;
+        }
+      }
+      return best;
+    };
+
+    const plus3 = findOffsetPeriod(3);
+    const plus5 = findOffsetPeriod(5);
+
+    currentCards = [
+      { period: now, label: 'Right Now' },
+      { period: plus3, label: `${formatHourLabel(plus3.startTime)} Today` },
+      { period: plus5, label: `${formatHourLabel(plus5.startTime)} Today` },
+    ];
+    currentCardIndex = 0;
+
+    const todayDateStr = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+    const allDaytime = daily.properties.periods.filter(p => p.isDaytime);
+    const forecastDays = allDaytime
+      .filter(p => {
+        const periodDate = new Date(p.startTime).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+        return periodDate !== todayDateStr;
+      })
+      .slice(0, 3);
+
+    const updateTime = formatUpdateTime();
+    const davisActive = mbtaMode === 'davis' ? 'active' : '';
+    const harvardActive = mbtaMode === 'harvard' ? 'active' : '';
+
+    root.innerHTML = `
+      <div class="app" id="app">
+        <div class="header">
+          <div class="location-name">${locationName}</div>
+          <div class="update-time">Updated ${updateTime}</div>
+        </div>
+
+        <div class="current-card" id="current-card">
+          <div class="current-card-inner" id="current-card-inner">
+            ${buildCurrentCardContent(now, 'Right Now')}
+          </div>
+        </div>
+
+        <div class="mbta-card">
+          <div class="mbta-header">
+            <div class="mbta-header-left">
+              <div class="red-dot"><div class="red-dot-inner"></div></div>
+              <span class="mbta-title" id="mbta-title">${STOPS[mbtaMode].label}</span>
+            </div>
+            <div class="mbta-header-right">
+              <div class="mbta-toggle" id="mbta-toggle">
+                <div class="toggle-btn ${davisActive}" data-mode="davis">Davis</div>
+                <div class="toggle-btn ${harvardActive}" data-mode="harvard">Harvard</div>
+              </div>
+              <span class="train-icon">🚇</span>
+            </div>
+          </div>
+          <div class="mbta-tiles" id="mbta-tiles">
+            <div class="mbta-loading">Loading…</div>
+          </div>
+        </div>
+
+        <div class="forecast-grid">
+          ${forecastDays.map(day => {
+            const emoji = getEmoji(day.shortForecast);
+            const date = formatDate(day.startTime);
+            return `
+            <div class="forecast-card">
+              <div class="forecast-emoji">${emoji}</div>
+              <div class="forecast-info">
+                <div class="forecast-date">${date}</div>
+                <div class="forecast-condition">${day.shortForecast}</div>
+              </div>
+              <div class="forecast-right">
+                <div class="forecast-temp">${day.temperature}°</div>
+                <div class="forecast-details">${day.windSpeed} ${day.windDirection}<br>${day.relativeHumidity?.value != null ? day.relativeHumidity.value + '% humidity' : ''}</div>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+
+    // Animate in
+    requestAnimationFrame(() => {
+      document.getElementById('app')?.classList.add('visible');
+      setTimeout(() => {
+        document.querySelectorAll('.forecast-card').forEach(c => c.classList.add('visible'));
+      }, 200);
+    });
+
+    // Load MBTA
+    loadMBTA(mbtaMode);
+
+    // Set up tap navigation on current weather card
+    setupCurrentCardTap();
+
+    // Toggle listener
+    document.getElementById('mbta-toggle').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-mode]');
+      if (!btn) return;
+      const newMode = btn.dataset.mode;
+      if (newMode === mbtaMode) return;
+      mbtaMode = newMode;
+      document.querySelectorAll('.toggle-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === mbtaMode);
+      });
+      loadMBTA(mbtaMode);
+    });
+  }
+
+  function showError(msg) {
+    root.innerHTML = `
+      <div class="status">
+        <div class="status-emoji" style="font-size:48px">⚠️</div>
+        <div class="status-title">Couldn't load weather</div>
+        <div class="status-sub">${msg}</div>
+      </div>`;
+  }
+
+  function refreshData() {
+    if (!navigator.geolocation) {
+      showError('Geolocation is not supported by your browser.');
+      hidePtrIndicator();
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      try {
+        const { latitude: lat, longitude: lon } = pos.coords;
+        const [geo, weatherData] = await Promise.all([
+          reverseGeocode(lat, lon),
+          fetchWeather(lat, lon)
+        ]);
+        const { hourly, daily, relativeLocation } = weatherData;
+        const city = geo.city || relativeLocation?.properties?.city || 'Your Location';
+        const state = geo.state || relativeLocation?.properties?.state || '';
+        const locationName = state ? `${city}, ${state}` : city;
+        renderApp(hourly, daily, locationName);
+      } catch (err) {
+        console.error(err);
+        showError(err.message || 'Failed to fetch weather data. Try again shortly.');
+      } finally {
+        hidePtrIndicator();
+      }
+    }, (err) => {
+      const msgs = {
+        1: 'Location access was denied. Please allow location in your browser settings.',
+        2: 'Location unavailable. Check your connection and try again.',
+        3: 'Location request timed out. Try reloading.'
+      };
+      showError(msgs[err.code] || 'Unknown location error.');
+      hidePtrIndicator();
+    }, { timeout: 10000 });
+  }
+
+  function init() {
+    refreshData();
+  }
+
+  init();
+</script>
+</body>
+</html>
